@@ -26,21 +26,22 @@ html = html.replace(/<link rel="preconnect" href="https:\/\/fonts\.(googleapis|g
 html = html.replace(/<link href="https:\/\/fonts\.googleapis\.com[^>]*>\s*/, '');
 // the concept-gallery link has no target in the deployed site
 html = html.replace(/<a class="concept-tag"[^>]*>[^<]*<\/a>\s*/, '');
-// search and sharing. Link previews (LinkedIn, Slack, WhatsApp, X) need the image as a full URL, so the site's
-// address comes from SITE_URL if set, otherwise from the host's own build variables (Vercel, Cloudflare Pages).
-const site = (process.env.SITE_URL
-  || (process.env.VERCEL_PROJECT_PRODUCTION_URL && 'https://' + process.env.VERCEL_PROJECT_PRODUCTION_URL)
-  || process.env.CF_PAGES_URL || '').replace(/\/$/, '');
-if (!site) console.warn('SITE_URL is not set: link previews need it to find og.jpg (fine for local builds)');
+// search and sharing. Link previews (LinkedIn, Slack, WhatsApp, X) need full URLs. The address is fixed to the
+// production domain: the host's own build variables can name a one-off deployment address instead.
+// Set SITE_URL only if the site moves to another domain.
+const site = (process.env.SITE_URL || 'https://mburhantahir.vercel.app').replace(/\/$/, '');
 const desc = 'Software engineer. A journey from a first calculator program to rail inspection software and a Master of Applied Computing in Waterloo.';
-const title = 'Burhan Tahir, Software Engineer';
+const title = (html.match(/<title>([^<]*)<\/title>/) || [])[1];
+if (!title) throw new Error('voyage.html has no <title>');
 html = html.replace('</title>', `</title>
+<link rel="canonical" href="${site}/">
 <meta name="description" content="${desc}">
 <meta name="theme-color" content="#020309">
 <meta property="og:type" content="website">
 <meta property="og:title" content="${title}">
 <meta property="og:description" content="${desc}">
-${site ? `<meta property="og:url" content="${site}/">\n` : ''}<meta property="og:image" content="${site}/og.jpg">
+<meta property="og:url" content="${site}/">
+<meta property="og:image" content="${site}/og.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="The initials BT beside a spiral galaxy">

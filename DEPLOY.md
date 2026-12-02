@@ -49,9 +49,12 @@ The build reads `concepts/voyage.html`, which is outside `site/`, so always buil
 ## Link previews
 
 `site/public/og.jpg` (1200x630) is the image shown when the link is shared on LinkedIn, Slack, WhatsApp or X.
-Those sites need it as a full URL, so the build takes the site's address from `SITE_URL`. On Vercel the production
-address is filled in automatically. On Cloudflare Pages, or once you add a custom domain, set an environment variable
-`SITE_URL=https://your-domain` in the project settings. The image is a frame of the page itself (the galaxy view).
+Those sites need full URLs, so the build writes them for the production address, `https://mburhantahir.vercel.app`
+(`og:url`, `og:image`, `twitter:image` and the canonical link). It is fixed in `site/scripts/sync.mjs` rather than
+taken from Vercel's build variables, which can name a one-off deployment address. If the site moves to a custom
+domain, set `SITE_URL=https://your-domain` in the Vercel project's environment variables and redeploy.
+The preview title is the page's own `<title>` in `concepts/voyage.html`.
+The image is a frame of the page itself (the galaxy view).
 
 ## Before the first push
 
