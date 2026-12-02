@@ -174,3 +174,8 @@ you as a faint band of stars.
 **The projects are stars.** They are the S-stars: the real stars that orbit Sagittarius A*, the black hole at the centre
 of the Milky Way. Each one keeps its colour, with a darker edge and a moving surface up close, and its size still
 follows the project's impact.
+
+**One of the stars is this portfolio.** It is labelled, and its panel speaks to the visitor: "You're inside it. To
+understand this star, first understand this star." It is the only project that does not open in a new tab. Its button,
+"Start again", takes the visitor back to the first frame and replays the calculator and the name, so the journey
+contains itself.

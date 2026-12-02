@@ -907,6 +907,7 @@ const PROJECTS = [ // r: planet size, by impact. main: always labelled. The rest
   { name: 'mbtskills', fact: 'Agent skills for Claude Code, Codex and Cursor', url: GH + 'mbtskills', color: 0xF2C14E, r: 2.0 },
   { name: 'Connect with Techies', fact: '20,000+ tech events on one map', url: 'https://connect-with-techies.vercel.app', color: 0xFFB45E, r: 6.2, ring: true, main: true },
   { name: 'Mushaf', fact: 'Quranic text overlays for video editors', url: 'https://mushafbybhnrecites.vercel.app', color: 0x7FD88A, r: 3.2 },
+  { name: 'This portfolio', fact: "You're inside it. To understand this star, first understand this star.", url: GH + 'portfolio', color: 0xFFE7B0, r: 3.6, main: true, self: true },
   { name: 'Crew', fact: 'My agents, reachable from my phone', url: GH + 'ai-agent-crew', color: 0xA48BFF, r: 3.8, moons: 4, main: true },
   { name: 'Zakatify', fact: 'A zakat calculator, gold or silver nisab', url: GH + 'Zakatify', color: 0xE8D9A8, r: 1.7 },
   { name: 'LinkedIn Profile Optimizer', fact: 'Your resume rewrites your LinkedIn', url: GH + 'linkedInProfileOptimizer', color: 0x5AA9FF, r: 2.6 },
@@ -1052,7 +1053,8 @@ function follow(i) {
   document.getElementById('pfName').textContent = pr.name;
   document.getElementById('pfFact').textContent = pr.fact;
   const a = document.getElementById('pfOpen');
-  a.href = pr.url; a.textContent = pr.url.includes('github.com') ? 'Open on GitHub' : 'Open the live site';
+  if (pr.self) { a.href = '#'; a.removeAttribute('target'); a.textContent = 'Start again'; }
+  else { a.href = pr.url; a.target = '_blank'; a.textContent = pr.url.includes('github.com') ? 'Open on GitHub' : 'Open the live site'; }
   document.body.classList.add('following');
 }
 function unfollow() {
@@ -1382,12 +1384,13 @@ addEventListener('click', e => {
   if (e.target !== canvas || !solarActive) return;
   const i = pick();
   if (i < 0) { unfollow(); return; }
-  if (followI === i) { open(PROJECTS[i].url, '_blank', 'noopener'); return; }
+  if (followI === i) { if (PROJECTS[i].self) restart(); else open(PROJECTS[i].url, '_blank', 'noopener'); return; }
   follow(i);
 });
 canvas.style.pointerEvents = 'auto'; document.getElementById('scroll').style.pointerEvents = 'none';
 // keep native scrolling working over the fixed canvas
 addEventListener('wheel', () => {}, { passive: true });
+document.getElementById('pfOpen').addEventListener('click', e => { if (PROJECTS[lastFollow] && PROJECTS[lastFollow].self) { e.preventDefault(); restart(); } });
 document.getElementById('home').addEventListener('click', e => { e.preventDefault(); scrollTo({ top: 0, behavior: 'smooth' }); });
 
 /* sound: a slow synthesized drone that opens up with speed */
@@ -1417,6 +1420,15 @@ async function intro() {
   calcText.textContent += ' 2'; await sleep(650);
   calc.querySelector('.screen').style.transition = 'opacity .5s, transform .6s'; calc.querySelector('.screen').style.opacity = 0; calc.querySelector('.screen').style.transform = 'scale(.6)';
   introRunning = true; await sleep(1600); calcCap.style.opacity = 0; await sleep(1200); calc.style.display = 'none';
+}
+
+// the portfolio's own star leads back into the portfolio: jump to the top and replay the intro
+function restart() {
+  unfollow();
+  scrollTo({ top: 0, behavior: 'instant' }); pS = 0; lastZ = null;
+  calcText.textContent = ''; calcCap.style.opacity = 0; calc.style.display = '';
+  const sc = calc.querySelector('.screen'); sc.style.transition = 'none'; sc.style.opacity = 1; sc.style.transform = 'none';
+  introT = reduce ? 1 : 0; introRunning = false; intro();
 }
 
 /* ---------- loop ---------- */
@@ -1455,7 +1467,7 @@ function frame() {
   // bank into the pillar, and level out again as the smoke clears
   const roll = smooth(-430, -545, z) * (1 - smooth(-575, -735, z));
   if (roll > 0.001) camera.rotateZ(-0.85 * roll);
-  const vel = (lastZ - z) / Math.max(dt, 1e-3); lastZ = z;
+  const vel = lastZ === null ? 0 : (lastZ - z) / Math.max(dt, 1e-3); lastZ = z;
   streakMat.uniforms.uLen.value += (Math.min(p > 0.58 && p < 0.65 ? 24 : 90, Math.abs(vel) * 0.09) - streakMat.uniforms.uLen.value) * 0.2;
   bloom.strength = 0.8 + Math.min(0.4, Math.abs(vel) * 0.0008) + flash * 0.35 + sunGlow * 0.3;
   if (audio && audio.on) audio.filt.frequency.setTargetAtTime(380 + Math.min(1600, Math.abs(vel) * 1.2), audio.ctx.currentTime, 0.3);
