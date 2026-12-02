@@ -1,0 +1,5 @@
+node_modules/
+dist/
+# generated from ../concepts/voyage.html by scripts/sync.mjs
+index.html
+src/

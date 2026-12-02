@@ -1,0 +1,13 @@
+.agentTempWork/
+.claude/
+node_modules/
+site/dist/
+.env*
+*.log
+
+# earlier design drafts, kept local
+concepts/a-the-line.html
+concepts/b-trace.html
+concepts/c-feel-the-numbers.html
+concepts/d-night-shift.html
+concepts/index.html
