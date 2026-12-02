@@ -147,7 +147,7 @@
 <div id="scroll"></div>
 <div id="loader">loading</div>
 
-<a class="hud-name" href="#" id="home">Burhan Tahir</a>
+<a class="hud-name" href="#" id="home">Muhammad Burhan Tahir</a>
 <button class="hud-sound" id="sound" aria-pressed="false">sound off</button>
 <ol class="time" id="time" aria-hidden="true">
   <span class="dot" id="tdot"></span>
@@ -478,17 +478,19 @@ function glowSprite(color, scale, opacity = 1) {
 let nameMat;
 async function buildName() {
   try { await document.fonts.load('italic 500 220px "Cormorant Garamond"'); } catch (e) {}
-  const c = document.createElement('canvas'); c.width = 1400; c.height = 360; const g = c.getContext('2d');
-  g.fillStyle = '#fff'; g.font = 'italic 500 230px "Cormorant Garamond", Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText('Burhan Tahir', 700, 180);
-  const d = g.getImageData(0, 0, 1400, 360).data, hits = [];
-  for (let y = 0; y < 360; y += 2) for (let x = 0; x < 1400; x += 2) if (d[(y * 1400 + x) * 4 + 3] > 140) hits.push([x, y]);
-  const N = small ? 5000 : 9000, scale = (small ? 70 : 110) / 1100;
+  // the full name: "Muhammad" smaller above "Burhan Tahir", which stays where it always was (row centre y = 300)
+  const H = 480, c = document.createElement('canvas'); c.width = 1400; c.height = H; const g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = 'italic 500 138px "Cormorant Garamond", Georgia, serif'; g.fillText('Muhammad', 700, 104);
+  g.font = 'italic 500 230px "Cormorant Garamond", Georgia, serif'; g.fillText('Burhan Tahir', 700, 300);
+  const d = g.getImageData(0, 0, 1400, H).data, hits = [];
+  for (let y = 0; y < H; y += 2) for (let x = 0; x < 1400; x += 2) if (d[(y * 1400 + x) * 4 + 3] > 140) hits.push([x, y]);
+  const N = small ? 5800 : 10500, scale = (small ? 70 : 110) / 1100;
   const geo = pointsGeo(N, (i, t) => { t.p.set(0, 0, 0); t.c.set(i % 7 ? 0xF3EEE6 : 0xFFC36B); t.s = rnd(0.7, 1.6); });
   const target = new Float32Array(N * 3), burst = new Float32Array(N * 3), rr = new Float32Array(N);
   for (let i = 0; i < N; i++) {
     const [x, y] = hits[Math.floor(Math.random() * hits.length)];
-    target.set([(x - 700 + rnd(-1, 1)) * scale, -(y - 180 + rnd(-1, 1)) * scale, rnd(-1.5, 1.5)], i * 3);
+    target.set([(x - 700 + rnd(-1, 1)) * scale, -(y - 300 + rnd(-1, 1)) * scale, rnd(-1.5, 1.5)], i * 3);
     const v = new THREE.Vector3().randomDirection().multiplyScalar(rnd(10, 140));
     burst.set([v.x, v.y * 0.7, v.z * 0.6], i * 3); rr[i] = Math.random();
   }
