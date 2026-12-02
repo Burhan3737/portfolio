@@ -31,8 +31,9 @@ It is a static site, so any static host works. Pick one with a global CDN and Br
 
 **Vercel** (the one in use)
 1. Vercel, Add New, Project, import `Burhan3737/portfolio` from GitHub.
-2. Leave Root Directory empty (the repository root). `vercel.json` at the root installs and builds `site/`
-   and publishes `site/dist`. Framework preset: Other.
+2. Root Directory can be left empty or set to `site`; both work. `vercel.json` (at the root, and a matching one in
+   `site/`) installs and builds `site/` and publishes its output. If Root Directory is `site`, keep "Include files
+   outside the root directory in the Build Step" on, because the build reads `concepts/voyage.html`.
 3. Deploy. Every push to `main` redeploys; other branches get preview links.
 4. Optional: Settings, Domains, add a custom domain.
 

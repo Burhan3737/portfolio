@@ -8,7 +8,10 @@ import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '..');
-const src = readFileSync(resolve(root, '../concepts/voyage.html'), 'utf8');
+const srcPath = resolve(root, '../concepts/voyage.html');
+let src;
+try { src = readFileSync(srcPath, 'utf8'); }
+catch (e) { throw new Error(`cannot read ${srcPath}. The build needs the whole repository: on Vercel, leave Root Directory empty, or turn on "Include files outside the root directory in the Build Step".`); }
 
 const open = '<script type="module">';
 const start = src.indexOf(open), end = src.indexOf('</script>', start);

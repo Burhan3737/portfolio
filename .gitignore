@@ -2,6 +2,7 @@
 .claude/
 node_modules/
 site/dist/
+/dist/
 .env*
 *.log
 
