@@ -81,6 +81,8 @@
     font-size: 19px; color: #EADBC4; text-shadow: 0 0 12px #020309, 0 0 3px #020309; transition: color .3s; }
   .st.up .nm { bottom: 92%; } .st.down .nm { top: 92%; }
   .st.side .nm { left: 92%; top: 50%; transform: translateY(-50%); font-size: 16px; }
+  @media (max-width: 720px) { .st .nm { font-size: 13px; } .st.up .nm { bottom: 62%; } .st.down .nm { top: 62%; } .st.up.far .nm { bottom: 112%; }
+    .st.hot .card { max-width: 220px; } }
   .st.near .nm { color: #FFD9A0; }
   .st.hot .nm, .st:focus-visible .nm { color: var(--amber); }
   .st .card { position: absolute; left: 50%; width: max-content; max-width: 250px; padding: 10px 15px 11px; border-radius: 12px;
@@ -99,7 +101,7 @@
   #eng .big { font-size: clamp(56px, 7vw, 110px); }
   #flight .big { white-space: nowrap; margin-bottom: .14em; }
   #eng .line { max-width: 24ch; }
-  @media (max-width: 720px) { #eng { top: auto; } }
+  @media (max-width: 720px) { #eng { top: auto; bottom: 9vh; } }
 
   /* the end */
   #landedMore { opacity: 0; transform: translateY(10px); }
@@ -127,8 +129,6 @@
   #end .links a { text-decoration: none; border-bottom: 1px solid #F3EEE655; padding-bottom: 2px; }
   #end .links a.main { color: var(--amber); border-color: var(--amber); }
   #end .links a:hover { color: var(--amber); }
-  #end .src { pointer-events: auto; display: inline-block; margin-top: 22px; font-size: 16px; font-style: italic; text-decoration: none; opacity: .55; border-bottom: 1px solid #F3EEE633; }
-  #end .src:hover, #end .src:focus-visible { opacity: 1; color: var(--amber); }
 
   #loader { position: fixed; inset: 0; z-index: 10; background: #020309; display: grid; place-items: center; font-style: italic; color: #F3EEE655; transition: opacity 1s; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
@@ -208,7 +208,6 @@
     <a href="https://github.com/Burhan3737" target="_blank" rel="noopener">GitHub</a>
     <a href="https://linkedin.com/in/mburhantahir" target="_blank" rel="noopener">LinkedIn</a>
   </div>
-  <a class="src" href="https://github.com/Burhan3737/portfolio" target="_blank" rel="noopener">Source code for this site</a>
 </section>
 
 <div id="labels"></div>
@@ -610,12 +609,14 @@ const CHART = [
   [46, -4], [54, -17], [-40, -13], [-16, -13], [6, -13], [30, -15], [10, 13],
 ];
 const HEAD = [47, 15];
+// on phones the names sit closer together, so each one gets the side with room
+const PHONE_SIDE = ['up', 'up far', 'up', 'down', 'down', 'down', 'up', 'up far', 'down', 'down', 'down', 'down', 'down', 'down', 'up'];
 const EDGES = [[2, 0], [0, 1], [1, 3], [3, 4], [4, 14], [14, 5], [5, 6], [5, 7], [7, 'H'], [7, 8], [8, 9], [2, 10], [10, 11], [11, 12], [12, 13], [13, 9]];
 const EARTH_AT = new THREE.Vector3(small ? 0 : 32, small ? 16 : 4, -1920);
 const NUR_AT = new THREE.Vector3(small ? 0 : 40, small ? 22 : 4, -560);
 // between 2020 and 2023 the camera dives into the head of the tallest pillar, where the 2023 star is forming
 const DIVE = NUR_AT.clone().add(new THREE.Vector3(4 - 20, -13 + 28, 10));
-const CON = small ? { pos: new THREE.Vector3(0, 30, -1000), sc: 0.82 } : { pos: new THREE.Vector3(16, 8, -1000), sc: 0.86 };
+const CON = small ? { pos: new THREE.Vector3(0, 30, -1000), sc: 0.66 } : { pos: new THREE.Vector3(16, 8, -1000), sc: 0.86 };
 const chartPos = ([x, y], v = new THREE.Vector3()) => v.set(CON.pos.x + x * CON.sc, CON.pos.y + y * CON.sc, CON.pos.z);
 const headW = chartPos(HEAD);
 let conDraw, hotSt = -1, conLines, conFigure, headStar;
@@ -767,7 +768,7 @@ function buildRails() {
     st.bri = 0.35 + mag * 0.13;
     [st.core, st.halo, st.spike].forEach(m => { m.position.copy(at); rail.add(m); });
     const el = document.createElement('a');
-    el.className = 'st ' + (small ? 'side' : CHART[i][1] > 4 ? 'up' : 'down');
+    el.className = 'st ' + (small ? PHONE_SIDE[i] : CHART[i][1] > 4 ? 'up' : 'down');
     el.href = r.url; el.target = '_blank'; el.rel = 'noopener'; el.tabIndex = -1;
     el.setAttribute('aria-label', `${r.full}, website`);
     el.innerHTML = `<span class="nm">${r.n}</span><span class="card"><b>${r.full}</b><em>${r.p}</em><u>Visit website</u></span>`;
@@ -1644,14 +1645,18 @@ function frame() {
       st.halo.material.opacity = chap * on * Math.min(1, st.bri * (0.55 + st.flash * 0.35) + hotK * 0.5) * twk;
       st.spike.material.opacity = chap * on * Math.min(1, st.bri * (0.35 + st.flash * 0.3) + hotK * 0.5) * twk;
       const big = 1 + hotK * 0.35 + st.flash * 0.12;
-      st.halo.scale.setScalar((4 + st.mag * 4.4) * big); st.spike.scale.setScalar((5 + st.mag * 9.5) * big);
+      const gs = big * (small ? 0.78 : 1); st.halo.scale.setScalar((4 + st.mag * 4.4) * gs); st.spike.scale.setScalar((5 + st.mag * 9.5) * gs);
       wp.copy(st.at).project(camera);
-      const vis = wp.z < 1 ? chap * on : 0, named = !small || hotK || st.flash > 0.5;
+      const vis = wp.z < 1 ? chap * on : 0, named = true;
       st.el.style.left = ((wp.x + 1) / 2 * innerWidth) + 'px'; st.el.style.top = ((1 - wp.y) / 2 * innerHeight) + 'px';
       st.el.style.opacity = vis; st.el.querySelector('.nm').style.opacity = named ? 1 : 0;
       st.el.style.pointerEvents = vis > 0.5 ? 'auto' : 'none'; st.el.tabIndex = vis > 0.5 ? 0 : -1;
       st.el.style.zIndex = hotK ? 6 : 3;
       st.el.classList.toggle('hot', !!hotK); st.el.classList.toggle('near', st.flash > 0.5);
+      if (hotK) {   // keep the card on screen when its star is near an edge
+        const card = st.el.querySelector('.card'), cx = (wp.x + 1) / 2 * innerWidth, w = card.offsetWidth;
+        card.style.marginLeft = (Math.min(innerWidth - 12 - w / 2, Math.max(12 + w / 2, cx)) - cx) + 'px';
+      }
     });
     if (chap < 0.01 && hotSt >= 0 && !document.activeElement?.classList.contains('st')) hotSt = -1;
   }
