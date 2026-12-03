@@ -64,7 +64,23 @@ The image is a frame of the page itself (the galaxy view).
 ## Performance features built into the page
 
 - The nebula sky is drawn at 30% of screen resolution and redrawn every other frame; it is soft, so it looks the same.
-- Resolution adapts: it starts at 1.5x and steps down (to 1x on desktop, 0.85x on phones) if the frame rate drops below 48 fps, and back up when there is room.
+- Resolution adapts: it starts at up to 1.5x and steps down (to 1x on desktop, 0.85x on phones) when the median frame
+  time over two seconds is slower than about 42 fps, and back up after eight seconds at full speed. A single slow
+  frame never changes it.
+- Every shader is compiled and every texture uploaded behind the loading screen (one frame drawn at 64x64 with
+  everything shown). Without this, each scene stalled the first time it appeared, by up to a second on a phone.
+- Anything faded to zero opacity is left out of the draw, which cuts the draw calls at the start of the journey
+  from about 85-130 to 22-60.
+- The HTML labels are only moved while visible, styles are written only when they change, and nothing reads the
+  layout back mid-frame, so the browser never reflows during a frame. The project-star update does not run until
+  the black hole is on stage.
+- The camera follows the scroll but never faster than half the journey per second: if the page stalls while the
+  scroll runs ahead, it flies through what was skipped instead of jumping over it.
+- Scrolling is locked while the page loads, and a reload starts from the beginning.
 - The lensing effect only runs while the black hole is being approached.
 - The heavy scenes (the pillars, the inside of the pillar, Earth, the galaxy, the black hole) are switched off
   outside the part of the journey where they appear.
+
+Measured on a laptop with Intel integrated graphics (1920x1200), from a cold start, scrolling the whole journey in
+30 seconds: 60 fps with no frame over 34 ms. With the CPU slowed 4x on a phone-sized screen: 59 fps, worst frame
+33 ms, where the previous version averaged 35 fps and froze for up to 0.9 s.

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="loading">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -15,6 +15,7 @@
   body { font-family: "Cormorant Garamond", Georgia, serif; overflow-x: hidden; }
   #gl { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; z-index: 0; }
   #scroll { height: 1490vh; position: relative; z-index: -1; }
+  html.loading, html.loading body { overflow: hidden; }
   a { color: inherit; }
   :focus-visible { outline: 1px solid var(--amber); outline-offset: 6px; }
 
@@ -239,6 +240,8 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+scrollTo(0, 0);
 const small = innerWidth < 720;
 const D2R = Math.PI / 180;
 const rnd = (a = 0, b = 1) => a + Math.random() * (b - a);
@@ -325,6 +328,11 @@ const Q = new URLSearchParams(location.search);
 if (!Q.has('nofilm')) composer.addPass(film);
 if (Q.has('nobloom')) bloom.enabled = false;
 composer.addPass(new OutputPass());
+
+// Write a style only when its value changes. Each frame positions dozens of labels; skipping unchanged writes keeps
+// the browser from restyling the page, and no layout is read back after a write, so it never has to reflow mid-frame.
+function setS(el, k, v) { const c = el._s || (el._s = {}); if (c[k] !== v) { c[k] = v; el.style[k] = v; } }
+const px = v => (Math.round(v * 10) / 10) + 'px', op = v => String(Math.round(v * 1000) / 1000);
 
 /* ---------- textures made on the fly ---------- */
 function glowTex(inner = 'rgba(255,255,255,1)', size = 128) {
@@ -454,7 +462,7 @@ function renderSky() {
   skyDirty = false;
   renderer.setRenderTarget(skyRT); renderer.render(skyScene, camera); renderer.setRenderTarget(null);
 }
-let skyDirty = true, perfT = 0, perfN = 0;
+let skyDirty = true, perfT = 0, perfDt = [], fastWins = 0, raisedAt = 0, raiseLock = false;
 const SKY = [ // [progress, colour A, colour B]
   [0.00, 0xE0457B, 0x5B3DFF], [0.20, 0xFF8A3D, 0xD9467A], [0.40, 0xFFA24A, 0x2BBFB0],
   [0.54, 0x3D6BFF, 0x8E5CFF], [0.67, 0x8A5CFF, 0x2FC8D8], [0.82, 0xFF9A4A, 0xE0457B], [1.00, 0x2FC8D8, 0x3D86FF],
@@ -619,7 +627,7 @@ const DIVE = NUR_AT.clone().add(new THREE.Vector3(4 - 20, -13 + 28, 10));
 const CON = small ? { pos: new THREE.Vector3(0, 30, -1000), sc: 0.66 } : { pos: new THREE.Vector3(16, 8, -1000), sc: 0.86 };
 const chartPos = ([x, y], v = new THREE.Vector3()) => v.set(CON.pos.x + x * CON.sc, CON.pos.y + y * CON.sc, CON.pos.z);
 const headW = chartPos(HEAD);
-let conDraw, hotSt = -1, conLines, conFigure, headStar;
+let conDraw, hotSt = -1, conLines, conFigure, headStar, conIdle = false;
 const routeStations = [];
 
 function spikeTex() {
@@ -1047,6 +1055,7 @@ function buildSolar() {
 let tScale = 1, bhClock = 0;
 // fly-alongside: the camera leaves its path and rides next to one planet
 let followI = -1, lastFollow = 0, followK = 0, followY = 0;
+let planetHits = [], fadeables = [];
 const fp = new THREE.Vector3(), fd = new THREE.Vector3(), fcam = new THREE.Vector3(), flook = new THREE.Vector3(), baseLook = new THREE.Vector3();
 function follow(i) {
   followI = lastFollow = i; followY = scrollY;
@@ -1121,6 +1130,7 @@ function camAt(p) {
 /* ---------- overlays ---------- */
 const ovs = [...document.querySelectorAll('.ov')].map(el => ({ el, a: +el.dataset.a, b: +el.dataset.b }));
 const timeLis = [...document.querySelectorAll('#time li')], tdot = document.getElementById('tdot');
+const kmEl = document.getElementById('km'), lmEl = document.getElementById('landedMore');
 const ERAS = [0, 0.15, 0.32, 0.47, 0.645, 0.835];
 
 /* ---------- build ---------- */
@@ -1433,7 +1443,7 @@ function restart() {
 }
 
 /* ---------- loop ---------- */
-let pS = 0, lastZ = 150, clock = new THREE.Clock(), solarActive = false;
+let pS = 0, lastZ = 150, clock = new THREE.Clock(), solarActive = false, solarIdle = false, lastEra = -1, lastKm = '', specIdle = false, jetsIdle = false;
 const wp = new THREE.Vector3();
 function frame() {
   const dt = Math.min(clock.getDelta(), 0.05), time = clock.elapsedTime;
@@ -1443,7 +1453,11 @@ function frame() {
   // the camera glides: however fast you scroll, it never travels faster than its cruising speed,
   // so the long flights between chapters take a few seconds instead of a blink
   // follow the scroll closely; the light easing only smooths out the steps of a mouse wheel
-  pS += (pTarget - pS) * (reduce ? 1 : Math.min(1, dt * 12));
+  // follow the scroll closely, but never faster than half the journey per second. Normal scrolling stays well
+  // under that; it only shows when the page stalls (a slow device) while the scroll runs ahead, so the camera
+  // flies through what was skipped instead of jumping over it.
+  const step = (pTarget - pS) * (reduce ? 1 : Math.min(1, dt * 12)), cap = reduce ? 1 : 0.5 * dt;
+  pS += Math.max(-cap, Math.min(cap, step));
   const p = pS;
 
   if (introRunning && introT < 1) introT = Math.min(1, introT + dt / 3.2);
@@ -1483,13 +1497,14 @@ function frame() {
     nursery.formMat.uniforms.uForm.value = formK; nursery.formMat.uniforms.uOpacity.value = formA; nursery.form.visible = formA > 0.002;
     const pilOn = smooth(0.138, 0.162, p) * (1 - smooth(0.304, 0.314, p));
     nursery.grp.visible = on > 0.001 || formA > 0.002;
-    nursery.clouds.forEach((m, k) => { m.material.opacity = on * m.userData.base * (0.85 + Math.sin(time * 0.3 + k) * 0.15); m.material.rotation += m.userData.spin * dt; });
+    if (nursery.grp.visible) nursery.clouds.forEach((m, k) => { m.material.opacity = on * m.userData.base * (0.85 + Math.sin(time * 0.3 + k) * 0.15); m.material.rotation += m.userData.spin * dt; });
     nursery.pil.material.opacity = pilOn * 0.92 * (1 - smooth(-505, -538, z));
     nursery.pil.position.y = -18 + smooth(0.14, 0.32, p) * 5;
     nursery.hovK += (nursery.hov - nursery.hovK) * Math.min(1, dt * 6);
     const dk = smooth(-500, -542, z) * (1 - smooth(-705, -752, z));
     nursery.inside.forEach(m => { m.material.opacity = dk * m.userData.k; m.visible = dk > 0.002; });
-    nursery.jets.forEach((j, k) => {
+    const jetsRun = pilOn > 0.001 || !jetsIdle; jetsIdle = pilOn <= 0.001;
+    if (jetsRun) nursery.jets.forEach((j, k) => {
       const t0 = 0.165 + k * 0.019, grow = smooth(t0, t0 + 0.012, p), flare = grow * (1 - smooth(t0 + 0.012, t0 + 0.034, p));
       const boost = Math.max(flare, nursery.hovK), len = 14 * grow * (1 + boost * 0.3), vis = pilOn * grow;
       j.src.material.opacity = vis * (0.55 + boost * 0.45);
@@ -1522,9 +1537,10 @@ function frame() {
     const head = arcPts[Math.max(0, Math.min(arcPts.length - 1, n - 1))];
     arcHead.position.copy(head); arcHead.material.opacity = k > 0 && k < 1 ? 1 : 0;
     arcTail.position.copy(head); arcTail.material.opacity = k > 0 && k < 1 ? 0.7 : 0;
-    document.getElementById('km').textContent = Math.round(11294 * k).toLocaleString('en-CA');
-    const lm = smooth(0.705, 0.725, p), lmEl = document.getElementById('landedMore');
-    lmEl.style.opacity = lm; lmEl.style.transform = `translateY(${(1 - lm) * 10}px)`;
+    const km = Math.round(11294 * k).toLocaleString('en-CA');
+    if (km !== lastKm) { lastKm = km; kmEl.textContent = km; }
+    const lm = smooth(0.705, 0.725, p);
+    setS(lmEl, 'opacity', op(lm)); setS(lmEl, 'transform', `translateY(${px((1 - lm) * 10)})`);
     pinW.material.opacity = 0.3 + smooth(0.70, 0.71, p) * 0.7 + Math.sin(time * 3) * 0.15;
     pinW.scale.setScalar(44 * 0.16 * (1 + smooth(0.70, 0.71, p) * (1 - smooth(0.71, 0.75, p)) * 3));
     ripples.forEach((r, i) => {
@@ -1565,21 +1581,22 @@ function frame() {
     cometPath(e, comet.head.position); comet.halo.position.copy(comet.head.position);
     comet.head.material.opacity = cK; comet.halo.material.opacity = cK * (0.6 + Math.sin(time * 5) * 0.1);
     const pa = comet.tail.geometry.attributes.position, ca = comet.tail.geometry.attributes.color;
-    for (let i = 0; i < comet.N; i++) {
+    if (cK > 0.002) for (let i = 0; i < comet.N; i++) {
       cometPath(Math.max(0, e - i * 0.0008), sV); pa.setXYZ(i, sV.x, sV.y, sV.z);
       const f = Math.pow(1 - i / comet.N, 1.6) * cK; ca.setXYZ(i, f, f * 0.78, f * 0.5);
     }
-    pa.needsUpdate = true; ca.needsUpdate = true;
+    if (cK > 0.002) { pa.needsUpdate = true; ca.needsUpdate = true; }
     [comet.head, comet.halo, comet.tail].forEach(m => { m.visible = cK > 0.002; });
   }
   // the Milky Way, and its core
   if (galaxy) {
     // the galaxy stays around you once you reach the core: the disc seen edge-on, as a band of stars
     const gk = smooth(0.801, 0.812, p) * (1 - 0.82 * smooth(0.836, 0.85, p));
-    galaxy.tag.style.opacity = smooth(0.809, 0.814, p) * (1 - smooth(0.826, 0.832, p));
-    if (galaxy.tag.style.opacity > 0) {
+    const tagO = smooth(0.809, 0.814, p) * (1 - smooth(0.826, 0.832, p));
+    setS(galaxy.tag, 'opacity', op(tagO));
+    if (tagO > 0) {
       wp.copy(EARTH_AT).project(camera);
-      galaxy.tag.style.left = ((wp.x + 1) / 2 * innerWidth) + 'px'; galaxy.tag.style.top = ((1 - wp.y) / 2 * innerHeight) + 'px';
+      setS(galaxy.tag, 'left', px((wp.x + 1) / 2 * innerWidth)); setS(galaxy.tag, 'top', px((1 - wp.y) / 2 * innerHeight));
     }
     galaxy.grp.visible = gk > 0.002;
     if (galaxy.grp.visible) {
@@ -1595,7 +1612,8 @@ function frame() {
     const first = smooth(0.278, 0.315, p) * (1 - smooth(0.576, 0.586, p));
     const tw = 0.85 + Math.sin(time * 2.3) * 0.15;
     headStar.core.material.opacity = first; headStar.halo.material.opacity = first * 0.8 * tw; headStar.spike.material.opacity = first * 0.7 * tw;
-    if (spec) {
+    const specLive = p > 0.32 && p < 0.5, specRun = specLive || !specIdle; specIdle = !specLive;
+    if (spec && specRun) {
       // the light splits during the intern chapter. Then the four lines flow back through the prism into the star,
       // the star flares, and the constellation grows out of it.
       const fade = 1 - smooth(0.43, 0.452, p), labelK = 1 - smooth(0.426, 0.436, p);
@@ -1615,9 +1633,10 @@ function frame() {
         l.glow.material.opacity = on * gone * (0.35 + l.k * 0.5 + tt * 0.5) * (0.9 + Math.sin(time * 2 + i) * 0.1);
         l.glow.scale.setScalar((small ? 6 : 6) * 3.4 * (1 - tt * 0.55));
         wp.copy(l.at).project(camera);
-        l.el.style.left = ((wp.x + 1) / 2 * innerWidth) + 'px'; l.el.style.top = ((1 - wp.y) / 2 * innerHeight) + 'px';
-        l.el.style.opacity = wp.z < 1 ? on * labelK : 0;
-        l.el.style.pointerEvents = on * labelK > 0.5 ? 'auto' : 'none'; l.el.tabIndex = on * labelK > 0.5 ? 0 : -1;
+        const lo = wp.z < 1 ? on * labelK : 0;
+        setS(l.el, 'opacity', op(lo));
+        if (lo > 0) { setS(l.el, 'left', px((wp.x + 1) / 2 * innerWidth)); setS(l.el, 'top', px((1 - wp.y) / 2 * innerHeight)); }
+        setS(l.el, 'pointerEvents', lo > 0.5 ? 'auto' : 'none'); const ti = lo > 0.5 ? 0 : -1; if (l.el.tabIndex !== ti) l.el.tabIndex = ti;
       });
       // the star takes the light back in
       const flare = smooth(0.462, 0.478, p) * (1 - smooth(0.478, 0.51, p));
@@ -1637,7 +1656,7 @@ function frame() {
     conFigure.material.opacity = chap * smooth(0.54, 0.575, p) * 0.17;
     // a shimmer runs from the headlamp to the cab, lighting the names as it passes
     const sweep = (time * 0.12) % 1.4;
-    routeStations.forEach((st, i) => {
+    if (chap > 0.001 || !conIdle) routeStations.forEach((st, i) => {
       const on = Math.min(1, Math.max(0, (edgeT[conDraw.arrive[i]] - 0.8) / 0.2)), hotK = hotSt === i ? 1 : 0;   // lights as its line arrives
       st.flash = Math.max(st.flash * Math.pow(0.05, dt), Math.exp(-Math.pow((sweep - st.order) * 9, 2)));
       const twk = 0.82 + Math.sin(time * (1.7 + i * 0.37) + i) * 0.18;
@@ -1647,24 +1666,25 @@ function frame() {
       const big = 1 + hotK * 0.35 + st.flash * 0.12;
       const gs = big * (small ? 0.78 : 1); st.halo.scale.setScalar((4 + st.mag * 4.4) * gs); st.spike.scale.setScalar((5 + st.mag * 9.5) * gs);
       wp.copy(st.at).project(camera);
-      const vis = wp.z < 1 ? chap * on : 0, named = true;
-      st.el.style.left = ((wp.x + 1) / 2 * innerWidth) + 'px'; st.el.style.top = ((1 - wp.y) / 2 * innerHeight) + 'px';
-      st.el.style.opacity = vis; st.el.querySelector('.nm').style.opacity = named ? 1 : 0;
-      st.el.style.pointerEvents = vis > 0.5 ? 'auto' : 'none'; st.el.tabIndex = vis > 0.5 ? 0 : -1;
-      st.el.style.zIndex = hotK ? 6 : 3;
+      const vis = wp.z < 1 ? chap * on : 0, cx = (wp.x + 1) / 2 * innerWidth;
+      setS(st.el, 'opacity', op(vis));
+      if (vis > 0) { setS(st.el, 'left', px(cx)); setS(st.el, 'top', px((1 - wp.y) / 2 * innerHeight)); }
+      setS(st.el, 'pointerEvents', vis > 0.5 ? 'auto' : 'none'); const ti = vis > 0.5 ? 0 : -1; if (st.el.tabIndex !== ti) st.el.tabIndex = ti;
+      setS(st.el, 'zIndex', hotK ? '6' : '3');
       st.el.classList.toggle('hot', !!hotK); st.el.classList.toggle('near', st.flash > 0.5);
-      if (hotK) {   // keep the card on screen when its star is near an edge
-        const card = st.el.querySelector('.card'), cx = (wp.x + 1) / 2 * innerWidth, w = card.offsetWidth;
-        card.style.marginLeft = (Math.min(innerWidth - 12 - w / 2, Math.max(12 + w / 2, cx)) - cx) + 'px';
+      if (hotK) {   // keep the card on screen when its star is near an edge (its width is measured once)
+        const card = st.el.querySelector('.card'), w = st.cw || (st.cw = card.offsetWidth);
+        setS(card, 'marginLeft', px(Math.min(innerWidth - 12 - w / 2, Math.max(12 + w / 2, cx)) - cx));
       }
     });
+    conIdle = chap <= 0.001;
     if (chap < 0.01 && hotSt >= 0 && !document.activeElement?.classList.contains('st')) hotSt = -1;
   }
 
   // solar system
   const solarOn = p > 0.842; solarActive = solarOn;
   ray.setFromCamera(mouse, camera);
-  const hits = solarOn && (mouseLive || pDrag) ? ray.intersectObjects(planetMeshes.map(o => o.hit)) : [];
+  const hits = solarOn && (mouseLive || pDrag) ? ray.intersectObjects(planetHits) : [];
   const newHot = hits.length ? hits[0].object.userData.i : -1;
   if (newHot !== hot) { hot = newHot; canvas.style.cursor = hot >= 0 ? 'pointer' : (globeActive ? 'grab' : 'default'); }
   if (!solarOn) unfollow();
@@ -1694,7 +1714,10 @@ function frame() {
   const sim = bhOn > 0.01 ? dt * tScale * (reduce ? 0.25 : 1) : 0;
   const ease = t => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
   jets.forEach(j => { j.pulse *= Math.pow(0.3, dt); j.s.material.opacity = bhOn * (0.06 + j.pulse * 0.7); });
-  planetMeshes.forEach((o, i) => {
+  const solarLive = bhOn > 0.001 || followK > 0.001;
+  if (!solarLive && !solarIdle) planetMeshes.forEach(o => { setS(o.label, 'opacity', '0'); o.glow.material.opacity = 0; o.spike.material.opacity = 0; });
+  solarIdle = !solarLive;
+  if (solarLive) planetMeshes.forEach((o, i) => {
     const isHot = followI < 0 && hot === i;
     let vis = 1;
     const twk = 0.88 + Math.sin(time * (1.3 + i * 0.27) + i) * 0.12;
@@ -1744,11 +1767,14 @@ function frame() {
     o.m.material.uniforms.uHot.value += ((isHot || (pDrag && pDrag.i === i && pDrag.moved) ? 1 : 0) - o.m.material.uniforms.uHot.value) * 0.15;
     o.moons.forEach(mn => { mn.a += dt * 1.2; mn.s.position.set(Math.cos(mn.a) * mn.r, Math.sin(mn.a * 0.7) * 1.2, Math.sin(mn.a) * mn.r); });
     o.holder.getWorldPosition(wp); wp.y += o.pr + 4 * SC; wp.project(camera);
-    const lw = o.label.offsetWidth / 2 + 6;
-    o.label.style.left = Math.min(innerWidth - lw, Math.max(lw, (wp.x + 1) / 2 * innerWidth)) + 'px'; o.label.style.top = ((1 - wp.y) / 2 * innerHeight) + 'px';
     const near = 1 - followK * 0.65;
     o.glow.material.opacity = bhOn * vis * (isHot ? 0.7 : 0.4) * twk * near; o.spike.material.opacity = bhOn * vis * (isHot ? 0.6 : 0.3) * twk * near;
-    o.label.style.opacity = wp.z < 1 ? labelVis * vis * (1 - followK) * ((o.p.main && !small) || isHot ? 1 : 0) : 0;
+    const lo = wp.z < 1 ? labelVis * vis * (1 - followK) * ((o.p.main && !small) || isHot ? 1 : 0) : 0;
+    setS(o.label, 'opacity', op(lo));
+    if (lo > 0) {
+      const lw = (o.lw || (o.lw = o.label.offsetWidth)) / 2 + 6;
+      setS(o.label, 'left', px(Math.min(innerWidth - lw, Math.max(lw, (wp.x + 1) / 2 * innerWidth)))); setS(o.label, 'top', px((1 - wp.y) / 2 * innerHeight));
+    }
     o.label.classList.toggle('hot', isHot);
 
   });
@@ -1780,23 +1806,36 @@ function frame() {
   ovs.forEach(o => {
     const v = (o.a <= 0 ? 1 : smooth(o.a, o.a + 0.025, p)) * (o.b >= 1 ? 1 : 1 - smooth(o.b - 0.025, o.b, p))
       * (o.el.id === 'projText' || o.el.id === 'end' ? 1 - followK : 1);
-    o.el.style.opacity = o.el.id === 'hello' ? Math.min(v, introT >= 1 ? 1 : 0) : v;
-    o.el.style.transform = `translateY(${(1 - v) * 14}px)`;
-    o.el.style.pointerEvents = v > 0.5 ? 'auto' : 'none';
+    setS(o.el, 'opacity', op(o.el.id === 'hello' ? Math.min(v, introT >= 1 ? 1 : 0) : v));
+    setS(o.el, 'transform', `translateY(${px((1 - v) * 14)})`);
+    setS(o.el, 'pointerEvents', v > 0.5 ? 'auto' : 'none');
   });
   let era = 0; ERAS.forEach((e, i) => { if (p >= e - 0.01) era = i; });
-  timeLis.forEach((li, i) => li.classList.toggle('on', i === era));
-  tdot.style.top = (timeLis[era].offsetTop + timeLis[era].offsetHeight / 2 - 2) + 'px';
+  if (era !== lastEra) {   // the timeline only changes between chapters
+    lastEra = era; timeLis.forEach((li, i) => li.classList.toggle('on', i === era));
+    tdot.style.top = (timeLis[era].offsetTop + timeLis[era].offsetHeight / 2 - 2) + 'px';
+  }
 
   // adaptive resolution: keep the frame rate up on slower devices
-  perfT += dt; perfN++;
-  if (perfT > 1.5) {
-    const fps = perfN / perfT; perfT = 0; perfN = 0;
-    const next = fps < 48 ? Math.max(DPR_MIN, dpr - 0.15) : fps > 75 ? Math.min(DPR_MAX, dpr + 0.1) : dpr;
+  // the median frame time over two seconds, so a single slow frame never changes the resolution
+  perfT += dt; perfDt.push(dt);
+  if (perfT > 2) {
+    perfDt.sort((a, b) => a - b); const med = perfDt[perfDt.length >> 1]; perfT = 0; perfDt.length = 0;
+    let next = dpr;
+    if (med > 0.024) { next = Math.max(DPR_MIN, dpr - 0.15); fastWins = 0; if (raisedAt > 0) raiseLock = true; }
+    else if (med < 0.0175 && !raiseLock && ++fastWins >= 4) { next = Math.min(DPR_MAX, dpr + 0.1); fastWins = 0; raisedAt = 1; }
     if (Math.abs(next - dpr) > 0.01) { dpr = next; renderer.setPixelRatio(dpr); composer.setPixelRatio ? composer.setPixelRatio(dpr) : null; composer.setSize(innerWidth, innerHeight); }
   }
   renderSky();
+  // objects faded to nothing are left out of the draw (three.js would still draw them), then put back
+  const skip = [];
+  for (const o of fadeables) {
+    if (!o.visible) continue;
+    const m = o.material, a = m.uniforms ? (m.uniforms.uOpacity ? m.uniforms.uOpacity.value : 1) : m.opacity;
+    if (a < 0.002) { o.visible = false; skip.push(o); }
+  }
   composer.render();
+  for (const o of skip) o.visible = true;
   requestAnimationFrame(frame);
 }
 
@@ -1804,9 +1843,39 @@ addEventListener('resize', () => {
   fitFov();
   renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight); sizeSky(); skyDirty = true;
   film.uniforms.uRes.value.set(innerWidth, innerHeight);
+  lastEra = -1; planetMeshes.forEach(o => { o.lw = 0; }); routeStations.forEach(st => { st.cw = 0; });
 });
 
-build().then(() => {
+// Shaders are compiled and textures uploaded the first time something is drawn. Left alone, that happens as each
+// scene first appears, and the page stalls mid-scroll (on Windows, shader compiles are slow). So everything is
+// shown once, compiled and drawn behind the loader, then put back.
+async function warmUp() {
+  planetHits = planetMeshes.map(o => o.hit);
+  const shown = [], culled = [];
+  scene.traverse(o => { if (!o.visible) { o.visible = true; shown.push(o); } if (o.frustumCulled) { o.frustumCulled = false; culled.push(o); } });
+  try { if (renderer.compileAsync) await renderer.compileAsync(scene, camera); } catch (e) {}
+  const seen = new Set();
+  scene.traverse(o => {
+    (Array.isArray(o.material) ? o.material : o.material ? [o.material] : []).forEach(m => {
+      if (seen.has(m)) return; seen.add(m);
+      const tex = Object.values(m).concat(m.uniforms ? Object.values(m.uniforms).map(u => u && u.value) : []);
+      tex.forEach(t => { if (t && t.isTexture) renderer.initTexture(t); });
+    });
+  });
+  // one frame through every pass, drawn tiny: the GPU sets up each shader the first time it draws with it,
+  // and at this size that costs almost nothing to fill
+  renderer.setPixelRatio(1); renderer.setSize(64, 64, false); composer.setPixelRatio(1); composer.setSize(64, 64);
+  renderSky(); fx.enabled = true; composer.render(); fx.enabled = false;
+  renderer.setPixelRatio(dpr); renderer.setSize(innerWidth, innerHeight); composer.setPixelRatio(dpr); composer.setSize(innerWidth, innerHeight);
+  skyDirty = true;
+  shown.forEach(o => { o.visible = false; }); culled.forEach(o => { o.frustumCulled = true; });
+  // everything that fades: transparent materials with an opacity, or a shader's own uOpacity. Only objects with
+  // nothing attached, so hiding a faded one never hides a visible child (the forming particles hang off the pillars).
+  scene.traverse(o => { const m = o.material; if (m && !Array.isArray(m) && m.transparent && !o.children.length && (!m.uniforms || m.uniforms.uOpacity)) fadeables.push(o); });
+}
+
+build().then(warmUp).then(() => {
+  document.documentElement.classList.remove('loading'); scrollTo(0, 0);
   document.getElementById('loader').style.opacity = 0;
   setTimeout(() => document.getElementById('loader').remove(), 1000);
   frame(); intro();
