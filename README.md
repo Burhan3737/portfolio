@@ -1,4 +1,4 @@
-# Portfolio of Muhammad Burhan Tahir
+# Portfolio
 
 **Live: [mburhantahir.vercel.app](https://mburhantahir.vercel.app)**
 
