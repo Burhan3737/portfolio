@@ -132,6 +132,10 @@
   #end .links a:hover { color: var(--amber); }
 
   #loader { position: fixed; inset: 0; z-index: 10; background: #020309; display: grid; place-items: center; font-style: italic; color: #F3EEE655; transition: opacity 1s; }
+  #loader .fail { max-width: 34ch; padding: 0 24px; color: var(--dim); font-size: 21px; line-height: 1.4; }
+  #loader .fail .links { display: flex; gap: 26px; flex-wrap: wrap; margin-top: 22px; }
+  #loader .fail .links a { text-decoration: none; border-bottom: 1px solid #F3EEE655; padding-bottom: 2px; }
+  #loader .fail .links a.main { color: var(--amber); border-color: var(--amber); }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .concept-tag { position: fixed; left: 12px; bottom: 12px; z-index: 9; color: #F3EEE655; font: italic 14px "Cormorant Garamond"; text-decoration: none; }
 
@@ -250,7 +254,23 @@ const smooth = (a, b, v) => { const t = clamp01((v - a) / (b - a)); return t * t
 
 /* ---------- renderer, scene, post ---------- */
 const canvas = document.getElementById('gl');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+// If the page cannot start, say so on the loader and still offer the contact links, rather than leaving
+// "loading" up forever. The usual cause is WebGL switched off: hardware acceleration disabled, a blocklisted
+// driver, a locked-down work machine, or a GPU process that crashed earlier in the browser session.
+function startFailed(noGl, err) {
+  console.error(err);
+  const loader = document.getElementById('loader'); if (!loader) return;
+  const box = document.createElement('div'); box.className = 'fail'; box.setAttribute('role', 'alert');
+  const msg = document.createElement('p');
+  msg.textContent = noGl
+    ? 'This page is a journey through space drawn with WebGL, which this browser has switched off. Turning on hardware acceleration in the browser settings, or restarting the browser, usually brings it back.'
+    : 'This page could not finish loading in this browser. Reloading, or trying another browser, usually fixes it.';
+  const links = document.querySelector('#end .links').cloneNode(true);
+  box.append(msg, links); loader.replaceChildren(box);
+}
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); }
+catch (e) { startFailed(true, e); throw e; }
 const DPR_MAX = Math.min(devicePixelRatio, small ? 1.5 : 1.5), DPR_MIN = Math.min(devicePixelRatio, small ? 0.85 : 1);
 let dpr = DPR_MAX;
 renderer.setPixelRatio(dpr);
@@ -1879,7 +1899,7 @@ build().then(warmUp).then(() => {
   document.getElementById('loader').style.opacity = 0;
   setTimeout(() => document.getElementById('loader').remove(), 1000);
   frame(); intro();
-});
+}).catch(e => startFailed(false, e));
 </script>
 </body>
 </html>
