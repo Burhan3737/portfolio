@@ -150,7 +150,8 @@ much room as the chapters, so a steady scroll never rushes through them.
 the star flares, and the constellation's lines grow out of it.
 
 **Copy is written for the visitor.** Headline: Software Engineer, Master of Applied Computing, Waterloo. Chapters:
-Computer Science, Intern, Engineer, the 11,294 km flight, Side projects. No resume link; GitHub and LinkedIn open in a new tab.
+Computer Science, Intern, Engineer, the 11,294 km flight, Side projects. GitHub, LinkedIn and the resume (a Google Drive
+file) open in a new tab.
 
 **Performance and deployment:** see `DEPLOY.md`.
 
