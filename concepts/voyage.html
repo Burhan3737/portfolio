@@ -59,11 +59,12 @@
 
   /* planet labels */
   .plabel { position: fixed; z-index: 3; pointer-events: none; transform: translate(-50%, -100%); text-align: center; opacity: 0; white-space: nowrap; transition: color .3s; }
+  .plabel { left: 0; top: 0; will-change: transform; text-shadow: 0 0 3px #020309, 0 0 10px #020309, 0 0 16px #020309; }
   .plabel b { display: block; font-style: italic; font-weight: 500; font-size: 22px; }
-  .plabel small { display: block; font-size: 15px; color: var(--dim); max-height: 0; overflow: hidden; transition: max-height .4s; }
+  .plabel small { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); width: max-content; max-width: 230px; white-space: normal; font-size: 16px; line-height: 1.2; color: var(--star); opacity: 0; transition: opacity .3s; }
   .plabel.hot b { color: var(--amber); }
-  .plabel.hot small { max-height: 3em; }
-  .plabel.minor b { font-size: 17px; font-weight: 300; }
+  .plabel.hot small { opacity: 1; }
+  .plabel.under small { bottom: auto; top: 100%; }
 
 
   /* the route: one line, every railroad a stop */
@@ -227,7 +228,7 @@
   <p>2020: BS Computer Science at FAST-NUCES, 2020 to 2024, five Dean's List honours, worked full time in the final year.</p>
   <p>Software Engineer Intern from 2023 and Software Engineer from 2025, building inspection apps for track, signals, crossings and locomotives, used by railroads including <span id="rrNames"></span>.</p>
   <p>2026: moved 11,294 km from Lahore to Waterloo for a Master of Applied Computing (Co-op) at Wilfrid Laurier University.</p>
-  <p>Projects: Tutr, Connect with Techies, Crew, Dermaestha, prefix-cache routing research, mbtskills, Mushaf, Zakatify, LinkedIn Profile Optimizer, claude-cli-api, grAImmer, AI Content Filter, TocaCraft, Coldo.</p>
+  <p>Projects: Tutr, Connect with Techies, Crew, Dermaestha, prefix-cache routing research, TocaCraft, LLM inference on a laptop, predicting restaurant closures in Toronto.</p>
   <p>Now: Master of Applied Computing (Co-op) at Wilfrid Laurier University, Waterloo. Email mburhantahir.work@gmail.com.</p>
 </article>
 
@@ -935,20 +936,13 @@ function buildGalaxy() {
 const GH = 'https://github.com/Burhan3737/';
 const PROJECTS = [ // r: planet size, by impact. main: always labelled. The rest show on hover.
   { name: 'Tutr', fact: 'A tutor over your own lecture slides', url: GH + 'tutr', color: 0x5FE3CF, r: 4.6, main: true },
-  { name: 'mbtskills', fact: 'Agent skills for Claude Code, Codex and Cursor', url: GH + 'mbtskills', color: 0xF2C14E, r: 2.0 },
   { name: 'Connect with Techies', fact: '20,000+ tech events on one map', url: 'https://connect-with-techies.vercel.app', color: 0xFFB45E, r: 6.2, ring: true, main: true },
-  { name: 'Mushaf', fact: 'Quranic text overlays for video editors', url: 'https://mushafbybhnrecites.vercel.app', color: 0x7FD88A, r: 3.2 },
-  { name: 'This portfolio', fact: "You're inside it. To understand this star, first understand this star.", url: GH + 'portfolio', color: 0xFFE7B0, r: 3.6, main: true, self: true },
   { name: 'Crew', fact: 'My agents, reachable from my phone', url: GH + 'ai-agent-crew', color: 0xA48BFF, r: 3.8, moons: 4, main: true },
-  { name: 'Zakatify', fact: 'A zakat calculator, gold or silver nisab', url: GH + 'Zakatify', color: 0xE8D9A8, r: 1.7 },
-  { name: 'LinkedIn Profile Optimizer', fact: 'Your resume rewrites your LinkedIn', url: GH + 'linkedInProfileOptimizer', color: 0x5AA9FF, r: 2.6 },
   { name: 'Dermaestha', fact: 'Doctor booking that never double-books', url: GH + 'Dermaestha', color: 0xFF7E9D, r: 4.2, main: true },
-  { name: 'claude-cli-api', fact: 'An HTTP API in front of the Claude CLI', url: GH + 'claude-cli-api', color: 0xD98C5F, r: 2.4 },
-  { name: 'grAImmer', fact: 'Grammar checks that never leave the browser', url: GH + 'grAImmer', color: 0x9EE6C9, r: 2.3 },
-  { name: 'AI Content Filter', fact: 'Hides likely AI-generated content on any page', url: GH + 'AIContentFilterExtension', color: 0xC9A2FF, r: 2.1 },
   { name: 'Prefix-cache routing', fact: 'Research on LLM inference routing', url: GH + 'llm-inference-prefix-cache-routing', color: 0x9CC4FF, r: 5.0, main: true },
   { name: 'TocaCraft', fact: 'A character studio across six life stages', url: 'https://build-your-character.vercel.app', color: 0x8EE3F0, r: 3.0 },
-  { name: 'Coldo', fact: 'Cold email with templates and CSV lists', url: GH + 'Coldo', color: 0xB0B8C8, r: 1.9 },
+  { name: 'LLM inference on a laptop', fact: 'Making a language model write faster on an ordinary laptop', url: GH + 'intel-155h-igpu-llm-inference', color: 0x9BE08A, r: 4.8, main: true },
+  { name: 'Predicting restaurant closures', fact: 'Does location matter? A survival model of ten years of Toronto openings', url: GH + 'food-exit-discrete-time-hazard', color: 0xFFF0C4, r: 4.0, main: true },
 ];
 PROJECTS.forEach((p, i) => { p.orbit = 17 + i * 6.3; p.speed = 0.9 / Math.pow(p.orbit, 0.75); });
 // a black hole at the end of the voyage. The projects orbit it, spiral in, get swallowed,
@@ -1057,13 +1051,14 @@ function buildSolar() {
     for (let k = 0; k < 0; k++) { const sp = glowSprite(0xD9CCFF, 4 * SC); holder.add(sp); moons.push({ s: sp, a: k * 1.57, r: pr * 2 + k * 2 * SC }); }
     const hit = new THREE.Mesh(new THREE.SphereGeometry(Math.max(9 * SC, pr * 1.8), 12, 12), new THREE.MeshBasicMaterial({ visible: false }));
     holder.add(hit); hit.userData.i = i;
-    const label = document.createElement('div'); label.className = 'plabel' + (p.main ? '' : ' minor'); label.innerHTML = `<b>${p.name}</b><small>${p.fact}</small>`;
+    const under = i % 2 === 1 && i < PROJECTS.length - 1; // the outermost name stays above, clear of the links at the bottom
+    const label = document.createElement('div'); label.className = 'plabel' + (under ? ' under' : ''); label.innerHTML = `<b>${p.name}</b><small>${p.fact}</small>`;
     document.getElementById('labels').appendChild(label);
     // start spread over the outer orbits, at different stages of falling in
     // each project has its own stable circular orbit, outside the innermost stable one
-    const home = RC + 16 * SC + i * 6.2 * SC;
+    const home = RC + 16 * SC + i * 12.4 * SC;
     const o = { p, holder, m, glow, spike, hit, moons, label, pr, mode: 'orbit', a: i * 2.39996 + 0.6, r: home, home, t: 0, jet: 1, from: new THREE.Vector3(), to: new THREE.Vector3() };
-    planetMeshes.push(o);
+    o.under = under; planetMeshes.push(o);
   });
   // the innermost stable circular orbit, drawn as a faint dashed ring
   const isco = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(new THREE.EllipseCurve(0, 0, RC, RC).getPoints(160).map(v => new THREE.Vector3(v.x, 0, v.y))),
@@ -1791,11 +1786,22 @@ function frame() {
     o.holder.getWorldPosition(wp); wp.y += o.pr + 4 * SC; wp.project(camera);
     const near = 1 - followK * 0.65;
     o.glow.material.opacity = bhOn * vis * (isHot ? 0.7 : 0.4) * twk * near; o.spike.material.opacity = bhOn * vis * (isHot ? 0.6 : 0.3) * twk * near;
-    const lo = wp.z < 1 ? labelVis * vis * (1 - followK) * ((o.p.main && !small) || isHot ? 1 : 0) : 0;
-    setS(o.label, 'opacity', op(lo));
+    const lo = wp.z < 1 ? labelVis * vis * (1 - followK) : 0;
+    // when two names cross, the farther one fades behind the nearer one
+    let fade = 1;
+    if (lo > 0 && !isHot && o.lx !== undefined) planetMeshes.forEach(q => {
+      if (q === o || q.lx === undefined) return;
+      const ox = (q.lhw + o.lhw - Math.abs(q.lx - o.lx)) / 14, oy = ((small ? 19 : 26) * 1.25 - Math.abs(q.ly - o.ly)) / 5;
+      fade = Math.min(fade, 1 - Math.max(0, Math.min(1, ox)) * Math.max(0, Math.min(1, oy)) * Math.max(0, Math.min(1, (o.dist - q.dist) / (0.8 * SC) + 0.5)) * 0.9);
+    });
+    setS(o.label, 'opacity', op(lo * fade));
     if (lo > 0) {
       const lw = (o.lw || (o.lw = o.label.offsetWidth)) / 2 + 6;
-      setS(o.label, 'left', px(Math.min(innerWidth - lw, Math.max(lw, (wp.x + 1) / 2 * innerWidth)))); setS(o.label, 'top', px((1 - wp.y) / 2 * innerHeight));
+      const lx = Math.min(innerWidth - lw, Math.max(lw, (wp.x + 1) / 2 * innerWidth)), y0 = (1 - wp.y) / 2 * innerHeight, gap = small ? 19 : 26;
+      // a name keeps its place: above or below its star, and it never changes side
+      o.dist = o.holder.getWorldPosition(fd).distanceTo(camera.position); const sy = (1 - fd.project(camera).y) / 2 * innerHeight;
+      o.lx = lx; o.ly = o.under ? sy + (sy - y0) + gap : y0; o.lhw = lw;
+      setS(o.label, 'transform', `translate(${lx.toFixed(1)}px, ${o.ly.toFixed(1)}px) translate(-50%, -100%)`); // a transform, so moving a name never costs a layout
     }
     o.label.classList.toggle('hot', isHot);
 
