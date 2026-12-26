@@ -1,0 +1,15 @@
+#!/bin/sh
+# Every push to main goes live, so the site must have passed scripts/bench.py first.
+key() { echo "$(git rev-parse "$1:site"):$(git rev-parse "$1:concepts/voyage.html")"; }
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [ "$remote_ref" = refs/heads/main ] || continue
+  case "$local_sha" in *[!0]*) ;; *) continue ;; esac
+  new=$(key "$local_sha")
+  # nothing the visitor gets has changed (only notes or tools): no check needed
+  if git cat-file -e "$remote_sha" 2>/dev/null && [ "$(key "$remote_sha")" = "$new" ]; then continue; fi
+  if grep -qxF "$new" "$(git rev-parse --git-path bench-pass)" 2>/dev/null; then continue; fi
+  echo "Push stopped: this version of the site has not passed the speed check." >&2
+  echo "Run: python scripts/bench.py" >&2
+  exit 1
+done
+exit 0

@@ -61,6 +61,16 @@ The image is a frame of the page itself (the galaxy view).
 - `.gitignore` excludes `node_modules/`, `site/dist/` and `.agentTempWork/`.
 - Nothing secret is in the repository: no keys or `.env` files are used. Check `git ls-files` before pushing.
 
+## Before every push to main
+
+A push to `main` goes live, so the site has to pass a speed and health check first:
+
+    python scripts/bench.py
+
+It compares the latest commit with the live version, three rounds each on a desktop screen and on a phone screen with
+the processor slowed four times. The limits are in the table it prints. `.githooks/pre-push` stops a push of a site that
+has not passed; turn it on once per clone with `git config core.hooksPath .githooks`.
+
 ## Performance features built into the page
 
 - The nebula sky is drawn at 30% of screen resolution and redrawn every other frame; it is soft, so it looks the same.
